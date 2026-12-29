@@ -134,9 +134,9 @@ video{width:100%;max-height:60vh;border-radius:10px;background:#000}
   </div>
 
   <div class="card">
-    <label style="margin-top:0">Quality</label><select id="quality"><option value="1.5">Full HD (1080p)</option><option value="1">HD (720p), for slower phones</option></select>
+    <label style="margin-top:0">Quality</label><select id="quality"><option value="1">HD (720p), recommended</option><option value="1.5">Full HD (1080p), slower</option></select>
     <div class="row" style="margin-top:8px"><button class="pri grow" id="export">⬇ Make video</button><button id="png">🖼 Save page as picture</button></div>
-    <p class="note">Making the video takes as long as the video itself. Keep the screen on and stay in this app.</p>
+    <p class="note">Keep the screen on and stay in this app until it says Saved.</p>
     <div id="out"></div>
   </div>
 </section>
@@ -150,7 +150,7 @@ const bn=n=>String(n);
 const COLORS=['#111111','#6d28d9','#1d4ed8','#0284c7','#0f766e','#15803d','#65a30d','#ca8a04','#ea580c','#dc2626','#be185d','#7c2d12','#475569','#ffffff','#fde047','#67e8f9'];
 const TABS=['Solution','Text box','Answer & timer','Design','Voice'];
 const FONTS={Normal:'system-ui,sans-serif',Serif:'serif',Typewriter:'monospace',Handwriting:'cursive',Casual:'casual,"Comic Sans MS",cursive',Narrow:'sans-serif-condensed,"Arial Narrow",sans-serif'};
-let db=null, projects=[], P=null, V=null, pi=0, t=0, playing=null, exporting=false, sel=null, hits=[], selClip=null, tab=TABS[0];
+let db=null, projects=[], P=null, V=null, pi=0, t=0, playing=null, exporting=false, framing=false, sel=null, hits=[], selClip=null, tab=TABS[0];
 const stage=$('#stage'), ctx=stage.getContext('2d');
 
 /* ---------- storage ---------- */
@@ -202,7 +202,7 @@ function pageAt(time){let x=0;for(let i=0;i<V.pages.length;i++){const d=timing(V
 
 /* ---------- drawing ---------- */
 const font=(px,b,f)=>`${b?'700 ':''}${px}px ${FONTS[f]||FONTS.Normal},"Noto Sans Bengali",sans-serif`;
-function setSize(){const q=+$('#quality').value,[w,h]={'9:16':[720,1280],'16:9':[1280,720],'1:1':[720,720]}[V.ratio].map(n=>n*q);if(stage.width!==w||stage.height!==h){stage.width=w;stage.height=h}}
+function setSize(){const q=exporting?+$('#quality').value:.75,[w,h]={'9:16':[720,1280],'16:9':[1280,720],'1:1':[720,720]}[V.ratio].map(n=>n*q);if(stage.width!==w||stage.height!==h){stage.width=w;stage.height=h}}
 function wrap(g,text,max){const out=[];for(const para of String(text).split('\n')){let line='';for(const word of para.split(/\s+/)){const test=line?line+' '+word:word;if(g.measureText(test).width>max&&line){out.push(line);line=word}else line=test}out.push(line)}return out}
 function drawBg(g,p,W,H){g.fillStyle={white:'#fff',grid:'#fff',cream:'#fdf6e3',black:'#173b2f',image:'#fff'}[p.bg];g.fillRect(0,0,W,H);
   if(p.bg==='grid'){g.strokeStyle='#cbd5f5';g.lineWidth=Math.min(W,H)/500;const s=Math.min(W,H)/16;g.beginPath();for(let x=s;x<W;x+=s){g.moveTo(x,0);g.lineTo(x,H)}for(let y=s;y<H;y+=s){g.moveTo(0,y);g.lineTo(W,y)}g.stroke()}
@@ -238,12 +238,12 @@ function drawSel(){const h=selBox();if(!h||playing||exporting)return;const r=Mat
   ctx.beginPath();ctx.arc(Math.min(h.x+h.w,stage.width-r),Math.min(h.y+h.h,stage.height-r),r,0,7);ctx.fillStyle='#f59e0b';ctx.fill();ctx.restore()}
 const A=document.createElement('canvas'),B=document.createElement('canvas');
 function draw(){if(!V)return;setSize();hits=[];const W=stage.width,H=stage.height,[i,lt]=pageAt(t),p=V.pages[i];
-  if(i>0&&lt<.6&&V.transition!=='none'&&(playing||t>pageStart(i)+.01)){
+  if(i>0&&lt<.6&&V.transition!=='none'&&(playing||framing||t>pageStart(i)+.01)){
     A.width=B.width=W;A.height=B.height=H;const a=A.getContext('2d'),b=B.getContext('2d'),prev=V.pages[i-1];
     drawPage(a,prev,timing(prev).dur);drawPage(b,p,lt);const k=lt/.6;ctx.clearRect(0,0,W,H);
     if(V.transition==='slide'){ctx.drawImage(A,-W*k,0);ctx.drawImage(B,W*(1-k),0)}
     else{ctx.drawImage(A,0,0);ctx.globalAlpha=k;const s=V.transition==='zoom'?.5+.5*k:1;ctx.drawImage(B,W*(1-s)/2,H*(1-s)/2,W*s,H*s);ctx.globalAlpha=1}
-  }else drawPage(ctx,p,playing?lt:(t===pageStart(i)?timing(p).dur:lt));
+  }else drawPage(ctx,p,playing||framing?lt:(t===pageStart(i)?timing(p).dur:lt));
   const L=img(P.logo);if(L){let w=Math.min(W,H)*P.wm/100,h=w*L.height/L.width;if(h>w){w*=w/h;h=w*L.height/L.width}ctx.drawImage(L,W-w-W*.025,W*.025,w,h)}
   drawSel();
   $('#seek').max=total();$('#seek').value=t;$('#clock').textContent=t.toFixed(1)+' / '+total().toFixed(1)+' s';
@@ -290,7 +290,29 @@ function offer(blob,name){const out=$('#out'),url=URL.createObjectURL(blob),file
   if(navigator.canShare&&navigator.canShare({files:[file]}))btn('📤 Share',()=>navigator.share({files:[file]}).catch(()=>{}));
   btn('Save (2nd way)',async()=>down(await toData(blob)))}
 const safe=n=>n.replace(/[\\/:*?"<>|]/g,' ').trim()||'video';
-$('#export').onclick=async()=>{if(!window.MediaRecorder||!stage.captureStream)return alert('This browser cannot make video. Open in Chrome.');
+/* Android app: draw every frame, mix the sound offline, let the phone's own encoder write the MP4 */
+let cancelled=false;
+const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)};
+const tickTimes=()=>V.pages.flatMap((p,i)=>{if(!p.tick||!p.timerOn)return [];const T=timing(p),base=pageStart(i),a=[];for(let x=T.ts;x<T.reveal-.05;x+=1)a.push(base+x);return a});
+async function mixSound(dur){const rate=44100,oc=new OfflineAudioContext(1,Math.ceil(dur*rate),rate);
+  for(const c of V.clips){const s=oc.createBufferSource(),g=oc.createGain();s.buffer=await decode(c.blob);g.gain.value=c.vol;s.connect(g);g.connect(oc.destination);s.start(c.start,c.in,c.out-c.in)}
+  for(const at of tickTimes()){const o=oc.createOscillator(),g=oc.createGain();o.frequency.value=900;g.gain.setValueAtTime(.15,at);g.gain.exponentialRampToValueAtTime(.001,at+.08);o.connect(g);g.connect(oc.destination);o.start(at);o.stop(at+.1)}
+  const f=(await oc.startRendering()).getChannelData(0),out=new Int16Array(f.length);for(let i=0;i<f.length;i++)out[i]=Math.max(-1,Math.min(1,f[i]))*32767;return new Uint8Array(out.buffer)}
+async function nativeVideo(){const N=window.Android,fps=24,keep=t,out=$('#out'),btn=$('#export');stop();sel=null;exporting=true;framing=true;cancelled=false;btn.disabled=true;
+  out.innerHTML='<p id="prog">Preparing…</p><button id="cancel" class="red">Cancel</button>';$('#cancel').onclick=()=>cancelled=true;
+  const check=ok=>{if(!ok)throw new Error(N.lastError())};
+  try{await Promise.all([...imgs.values()].map(i=>i.ready));const dur=total();t=0;draw();
+    check(N.videoStart(stage.width,stage.height,fps,+$('#quality').value>1?8e6:4e6));
+    const pcm=await mixSound(dur);for(let i=0;i<pcm.length;i+=262144)check(N.videoSound(b64(pcm.subarray(i,i+262144))));check(N.videoSoundEnd());
+    const n=Math.ceil(dur*fps);let last='';
+    for(let i=0;i<n;i++){if(cancelled)throw new Error('cancelled');t=i/fps;draw();const url=stage.toDataURL('image/jpeg',.92);check(N.videoFrame(url===last?'':url.slice(url.indexOf(',')+1)));last=url;
+      if(i%6===0){$('#prog').textContent='Making video… '+Math.round(i*100/n)+'%';await new Promise(r=>setTimeout(r))}}
+    $('#prog').textContent='Saving…';await new Promise(r=>setTimeout(r,30));check(N.videoFinish(safe(V.name)+'.mp4'));
+    out.innerHTML='<p><b>✅ Saved in your gallery, folder MathVideo.</b> Length: '+dur.toFixed(1)+' s</p><div class="row"><button class="pri" id="vplay">▶ Watch</button><button id="vshare">📤 Share</button></div>';
+    $('#vplay').onclick=()=>N.open();$('#vshare').onclick=()=>N.share();
+  }catch(e){N.cancel();out.textContent=cancelled?'Cancelled.':'Could not make the video: '+e.message}
+  exporting=false;framing=false;t=keep;btn.disabled=false;draw()}
+$('#export').onclick=async()=>{if(window.Android)return nativeVideo();if(!window.MediaRecorder||!stage.captureStream)return alert('This browser cannot make video. Open in Chrome.');
   stop();const ac=audio();await ac.resume();const dest=ac.createMediaStreamDestination();
   const silent=ac.createOscillator(),sg=ac.createGain();sg.gain.value=0;silent.connect(sg);sg.connect(dest);silent.start();
   const type=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.42E028,mp4a.40.2','video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x));

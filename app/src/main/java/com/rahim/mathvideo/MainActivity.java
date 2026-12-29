@@ -132,6 +132,111 @@ public class MainActivity extends Activity {
         private OutputStream out;
         private Uri uri;
         private File file;
+        private Encoder encoder;
+        private File temp;
+        private Uri last;
+        private String error = "";
+
+        private boolean fail(Exception e) {
+            error = String.valueOf(e);
+            android.util.Log.e("MathVideo", "export", e);
+            cancel();
+            return false;
+        }
+
+        @JavascriptInterface
+        public String lastError() { return error; }
+
+        @JavascriptInterface
+        public boolean videoStart(int w, int h, int fps, int bitrate) {
+            try {
+                cancel();
+                error = "";
+                temp = new File(getCacheDir(), "export.mp4");
+                encoder = new Encoder(temp, w, h, fps, bitrate);
+                return true;
+            } catch (Exception e) {
+                return fail(e);
+            }
+        }
+
+        @JavascriptInterface
+        public boolean videoSound(String base64) {
+            try {
+                encoder.sound(Base64.decode(base64, Base64.DEFAULT));
+                return true;
+            } catch (Exception e) {
+                return fail(e);
+            }
+        }
+
+        @JavascriptInterface
+        public boolean videoSoundEnd() {
+            try {
+                encoder.soundEnd();
+                return true;
+            } catch (Exception e) {
+                return fail(e);
+            }
+        }
+
+        @JavascriptInterface
+        public boolean videoFrame(String base64) {
+            try {
+                encoder.frame(base64.isEmpty() ? null : Base64.decode(base64, Base64.DEFAULT));
+                return true;
+            } catch (Exception e) {
+                return fail(e);
+            }
+        }
+
+        /** Closes the MP4 and copies it to the gallery. */
+        @JavascriptInterface
+        public boolean videoFinish(String name) {
+            try {
+                encoder.finish();
+                encoder = null;
+                if (!begin(name, "video/mp4")) throw new IOException("cannot create file in gallery");
+                try (java.io.InputStream in = new java.io.FileInputStream(temp)) {
+                    byte[] b = new byte[65536];
+                    for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+                }
+                if (!end(true)) throw new IOException("cannot write file");
+                temp.delete();
+                return true;
+            } catch (Exception e) {
+                return fail(e);
+            }
+        }
+
+        @JavascriptInterface
+        public void cancel() {
+            if (encoder != null) encoder.close();
+            encoder = null;
+        }
+
+        @JavascriptInterface
+        public void share() { send(Intent.ACTION_SEND); }
+
+        @JavascriptInterface
+        public void open() { send(Intent.ACTION_VIEW); }
+
+        private void send(String action) {
+            if (last == null) return;
+            Intent i = new Intent(action);
+            if (Intent.ACTION_SEND.equals(action)) {
+                i.setType("video/mp4");
+                i.putExtra(Intent.EXTRA_STREAM, last);
+            } else {
+                i.setDataAndType(last, "video/mp4");
+            }
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            runOnUiThread(() -> {
+                try {
+                    startActivity(Intent.createChooser(i, "Math Video"));
+                } catch (Exception ignored) { }
+            });
+        }
 
         @JavascriptInterface
         public boolean begin(String name, String mime) {
@@ -184,11 +289,12 @@ public class MainActivity extends Activity {
                         ContentValues v = new ContentValues();
                         v.put(MediaStore.MediaColumns.IS_PENDING, 0);
                         getContentResolver().update(uri, v, null, null);
+                        last = uri;
                     } else {
                         getContentResolver().delete(uri, null, null);
                     }
                 } else if (file != null) {
-                    if (keep) MediaScannerConnection.scanFile(MainActivity.this, new String[]{file.getPath()}, null, null);
+                    if (keep) MediaScannerConnection.scanFile(MainActivity.this, new String[]{file.getPath()}, null, (path, u) -> last = u);
                     else file.delete();
                 }
                 return true;
