@@ -178,7 +178,7 @@ const imgs=new Map(), auds=new Map();
 function img(blob){if(!blob)return null;let i=imgs.get(blob);if(!i){i=new Image();i.ready=new Promise(r=>{i.onload=()=>{r();if(V&&!playing)draw()};i.onerror=r});i.src=URL.createObjectURL(blob);imgs.set(blob,i)}return i.complete&&i.naturalWidth?i:null}
 let AC;
 function audio(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();return AC}
-async function decode(blob){let b=auds.get(blob);if(!b){b=await audio().decodeAudioData(await blob.arrayBuffer());auds.set(blob,b)}return b}
+async function decode(blob){let b=auds.get(blob);if(!b){b=await audio().decodeAudioData(await new Response(blob).arrayBuffer());auds.set(blob,b)}return b}
 
 /* ---------- model ---------- */
 const newPage=()=>({id:uid(),title:'Solve: 2x + 5 = 15',lines:'2x + 5 = 15 | First, write the equation\n2x = 15 − 5 | Move five to the right side and subtract\n2x = 10 | Fifteen minus five is ten\nx = 5 | Divide by two, so x is five',
@@ -465,7 +465,7 @@ $('#backup').onclick=async()=>{const map=new Map();const walk=o=>{if(o instanceo
   const copy=new Blob([json],{type:'application/json'});if(window.Android)return nativeSave(copy,safe(P.name)+' project copy.json');
   const a=document.createElement('a');a.href=URL.createObjectURL(copy);a.download=P.name+' project copy.json';a.click()};
 function fromData(u){const [h,d]=u.split(','),s=atob(d),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Blob([a],{type:h.slice(5).split(';base64')[0]})}
-$('#imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const p=JSON.parse(await f.text(),(k,v)=>v&&v.__blob?fromData(v.__blob):v);if(!Array.isArray(p.videos))throw 0;p.id=uid();fix(p);projects.push(p);put(p);home()}catch(x){alert('This is not a valid project copy file.')}};
+$('#imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const p=JSON.parse(await new Response(f).text(),(k,v)=>v&&v.__blob?fromData(v.__blob):v);if(!Array.isArray(p.videos))throw 0;p.id=uid();fix(p);projects.push(p);put(p);home()}catch(x){alert('This is not a valid project copy file.')}};
 
 (async()=>{db=await openDB();if(!db)noSave();else projects=(await loadAll()).map(fix);if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});home()})();
 </script>
