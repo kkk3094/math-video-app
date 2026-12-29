@@ -163,7 +163,7 @@ function save(){const p=P;if(!p)return;clearTimeout(saveT);saveT=setTimeout(()=>
 
 /* ---------- undo / redo ---------- */
 let hist=[],hi=0,histT=null;
-const clone=o=>o instanceof Blob?o:Array.isArray(o)?o.map(clone):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).map(([k,v])=>[k,clone(v)])):o;
+const clone=o=>o instanceof Blob?o:Array.isArray(o)?o.map(clone):o&&typeof o==='object'?Object.keys(o).reduce((n,k)=>(n[k]=clone(o[k]),n),{}):o;
 const blobIds=new WeakMap();
 const sig=o=>JSON.stringify(o,(k,v)=>v instanceof Blob?(blobIds.has(v)||blobIds.set(v,uid()),blobIds.get(v)):v);
 function record(){clearTimeout(histT);histT=null;if(!V||sig(V)===sig(hist[hi]))return;hist.splice(hi+1);hist.push(clone(V));if(hist.length>60)hist.shift();hi=hist.length-1;histButtons()}
