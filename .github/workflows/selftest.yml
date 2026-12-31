@@ -27,5 +27,5 @@ jobs:
           arch: x86_64
           target: google_apis
           script: |
-            adb shell pm grant com.rahim.mathvideo android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
+            adb shell pm grant com.rahim.myreels android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
             bash ci/run.sh
