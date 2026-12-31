@@ -1,7 +1,7 @@
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb logcat -c
 adb shell am start -W -n com.rahim.myreels/com.rahim.mathvideo.MainActivity
-for i in $(seq 1 90); do sleep 5; adb logcat -d | grep -q 'SELFTEST' && break; done
+for i in $(seq 1 120); do sleep 5; adb logcat -d | grep -qE 'SELFTEST (reload|FAIL)' && break; done
 sleep 3
 echo "::notice title=log::$(adb logcat -d | grep -E 'SELFTEST|CONSOLE|E MathVideo|E chromium|FATAL|AndroidRuntime|E ACodec|E OMX' | grep -v MediaProvider | cut -c1-260 | tail -12 | tr '\n' ' ')"
 f=$(adb shell ls /sdcard/Movies/MyReels/ | tr -d "\r" | grep selftest.mp4 | head -1); adb pull "/sdcard/Movies/MyReels/$f" out.mp4 || { echo "::error title=noFile::no video in gallery"; exit 1; }
