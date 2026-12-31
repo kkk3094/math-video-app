@@ -57,7 +57,10 @@ public class MainActivity extends Activity {
                 Uri u = r.getUrl();
                 if (!HOST.equals(u.getHost())) return null;
                 try {
-                    return new WebResourceResponse("text/html", "utf-8", getAssets().open("index.html"));
+                    String path = u.getPath() == null ? "" : u.getPath().replaceFirst("^/", "");
+                    String mime = path.endsWith(".js") ? "application/javascript" : path.endsWith(".css") ? "text/css"
+                            : path.endsWith(".ttf") ? "font/ttf" : "text/html";
+                    return new WebResourceResponse(mime, "utf-8", getAssets().open(path));
                 } catch (IOException e) {
                     return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
                 }
@@ -122,8 +125,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        web.evaluateJavascript(
-            "(function(){var b=document.getElementById('back');if(b&&!b.classList.contains('hide')){b.click();return true}return false})()",
+        web.evaluateJavascript("window.onBack ? window.onBack() : false",
             handled -> { if (!"true".equals(handled)) finish(); });
     }
 
@@ -216,6 +218,12 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void copy(String text) {
+            runOnUiThread(() -> ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                    .setPrimaryClip(android.content.ClipData.newPlainText("MyReels", text)));
+        }
+
+        @JavascriptInterface
         public void share() { send(Intent.ACTION_SEND); }
 
         @JavascriptInterface
@@ -233,7 +241,7 @@ public class MainActivity extends Activity {
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             runOnUiThread(() -> {
                 try {
-                    startActivity(Intent.createChooser(i, "Math Video"));
+                    startActivity(Intent.createChooser(i, "MyReels"));
                 } catch (Exception ignored) { }
             });
         }
@@ -251,7 +259,7 @@ public class MainActivity extends Activity {
                     ContentValues v = new ContentValues();
                     v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                     v.put(MediaStore.MediaColumns.MIME_TYPE, mime.split(";")[0]);
-                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, dir + "/MathVideo");
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, dir + "/MyReels");
                     v.put(MediaStore.MediaColumns.IS_PENDING, 1);
                     Uri base = mime.startsWith("video") ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
                             : mime.startsWith("image") ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI
@@ -259,7 +267,7 @@ public class MainActivity extends Activity {
                     uri = getContentResolver().insert(base, v);
                     out = getContentResolver().openOutputStream(uri);
                 } else {
-                    File folder = new File(Environment.getExternalStoragePublicDirectory(dir), "MathVideo");
+                    File folder = new File(Environment.getExternalStoragePublicDirectory(dir), "MyReels");
                     folder.mkdirs();
                     file = new File(folder, System.currentTimeMillis() + " " + name);
                     out = new FileOutputStream(file);
