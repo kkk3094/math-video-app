@@ -18,7 +18,7 @@ jobs:
         with:
           gradle-version: "8.7"
       - run: gradle --no-daemon assembleDebug
-      - run: cp app/build/outputs/apk/debug/app-debug.apk math-video.apk
-      - run: gh release create "v${{ github.run_number }}" math-video.apk --title "Math Video ${{ github.run_number }}" --notes "Download math-video.apk and install it."
+      - run: cp app/build/outputs/apk/debug/app-debug.apk MyReels.apk
+      - run: gh release create "v${{ github.run_number }}" MyReels.apk --title "MyReels ${{ github.run_number }}" --notes "Download MyReels.apk and install it."
         env:
           GH_TOKEN: ${{ github.token }}
