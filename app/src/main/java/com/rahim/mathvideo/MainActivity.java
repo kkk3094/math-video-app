@@ -27,6 +27,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends Activity {
     // Served from a private https address so the microphone and storage work offline.
@@ -35,7 +37,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
-    private PermissionRequest micRequest;
+    private PermissionRequest pending;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -89,11 +91,17 @@ public class MainActivity extends Activity {
             public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
                     if (!HOST.equals(request.getOrigin().getHost())) { request.deny(); return; }
-                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    List<String> need = new ArrayList<>();
+                    for (String r : request.getResources()) {
+                        String p = PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) ? Manifest.permission.RECORD_AUDIO
+                                : PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) ? Manifest.permission.CAMERA : null;
+                        if (p != null && checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p);
+                    }
+                    if (need.isEmpty()) {
+                        request.grant(request.getResources());
                     } else {
-                        micRequest = request;
-                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC);
+                        pending = request;
+                        requestPermissions(need.toArray(new String[0]), MIC);
                     }
                 });
             }
@@ -107,13 +115,12 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
-        if (code != MIC || micRequest == null) return;
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
-            micRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-        } else {
-            micRequest.deny();
-        }
-        micRequest = null;
+        if (code != MIC || pending == null) return;
+        boolean ok = results.length > 0;
+        for (int r : results) ok &= r == PackageManager.PERMISSION_GRANTED;
+        if (ok) pending.grant(pending.getResources());
+        else pending.deny();
+        pending = null;
     }
 
     @Override
